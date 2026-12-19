@@ -1,0 +1,2774 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Temple Dash: Relic Kingdom</title>
+  <!-- Google Fonts for Arcade/Adventure Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* =========================================================================
+       CSS3 DESIGN TOKENS & RETRO-ADVENTURE ARCADE THEME
+       ========================================================================= */
+    :root {
+      --bg-deep: #0b130e;
+      --panel-bg: rgba(16, 26, 20, 0.92);
+      --panel-border: #d99b26;
+      --gold-light: #ffe066;
+      --gold-mid: #f59e0b;
+      --gold-dark: #b45309;
+      --emerald-glow: #34d399;
+      --crimson-alert: #ef4444;
+      --cyan-magic: #38bdf8;
+      --text-main: #fef9c3;
+      --text-muted: #a7f3d0;
+      --font-display: 'Cinzel Decorative', Georgia, serif;
+      --font-ui: 'Fredoka', system-ui, -apple-system, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-deep);
+      font-family: var(--font-ui);
+      color: var(--text-main);
+    }
+
+    /* Fullscreen Responsive Game Container */
+    #game-wrapper {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, #182b20 0%, #070c09 100%);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* =========================================================================
+       HEADS-UP DISPLAY (HUD)
+       ========================================================================= */
+    #hud {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 10;
+      gap: 10px;
+    }
+
+    .hud-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hud-pill {
+      background: linear-gradient(180deg, rgba(24, 38, 29, 0.88) 0%, rgba(12, 20, 15, 0.94) 100%);
+      border: 2px solid rgba(217, 155, 38, 0.65);
+      border-radius: 14px;
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(4px);
+    }
+
+    .hud-label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      opacity: 0.85;
+    }
+
+    .hud-val {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: #fff;
+      text-shadow: 0 2px 4px rgba(0,0,0,0.8);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hud-val.gold { color: var(--gold-light); }
+    .hud-val.emerald { color: var(--emerald-glow); }
+
+    /* Combo Badge */
+    #combo-badge {
+      background: linear-gradient(135deg, #f59e0b 0%, #dc2626 100%);
+      border: 2px solid #fef08a;
+      border-radius: 14px;
+      padding: 5px 12px;
+      font-weight: 700;
+      font-size: 1rem;
+      color: #fff;
+      box-shadow: 0 0 16px rgba(245, 158, 11, 0.65);
+      transform: scale(0.95);
+      transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s;
+    }
+
+    #combo-badge.active {
+      transform: scale(1.06);
+    }
+
+    /* Zone Banner Toast */
+    #zone-banner {
+      position: absolute;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: linear-gradient(90deg, transparent, rgba(16, 26, 20, 0.92) 20%, rgba(16, 26, 20, 0.92) 80%, transparent);
+      border-top: 1px solid var(--gold-mid);
+      border-bottom: 1px solid var(--gold-mid);
+      padding: 6px 36px;
+      font-family: var(--font-display);
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--gold-light);
+      letter-spacing: 0.12em;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.4s ease, transform 0.4s ease;
+      z-index: 9;
+      white-space: nowrap;
+    }
+
+    #zone-banner.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Active Powerup & Idol Proximity Bars */
+    #status-bars {
+      position: absolute;
+      top: 66px;
+      left: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .meter-box {
+      background: rgba(12, 20, 15, 0.85);
+      border: 1.5px solid rgba(255, 255, 255, 0.2);
+      border-radius: 10px;
+      padding: 4px 10px;
+      width: 175px;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.45);
+    }
+
+    .meter-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.7rem;
+      font-weight: 700;
+      margin-bottom: 3px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .meter-track {
+      width: 100%;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 99px;
+      transition: width 0.1s linear;
+    }
+
+    /* Interactive HUD Buttons */
+    .icon-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      background: linear-gradient(180deg, #283f31 0%, #16241b 100%);
+      border: 2px solid var(--panel-border);
+      color: var(--gold-light);
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.15rem;
+      box-shadow: 0 4px 0 #0b130e, 0 6px 12px rgba(0,0,0,0.5);
+      transition: transform 0.1s, filter 0.15s;
+    }
+
+    .icon-btn:hover {
+      filter: brightness(1.15);
+    }
+
+    .icon-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #0b130e;
+    }
+
+    /* =========================================================================
+       MOBILE TOUCH CONTROLS OVERLAY
+       ========================================================================= */
+    #touch-controls {
+      position: absolute;
+      bottom: 18px;
+      left: 0;
+      width: 100%;
+      padding: 0 20px;
+      display: none;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+      z-index: 12;
+    }
+
+    @media (pointer: coarse), (max-width: 820px) {
+      #touch-controls.visible {
+        display: flex;
+      }
+    }
+
+    .touch-btn {
+      pointer-events: auto;
+      width: 74px;
+      height: 74px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, rgba(245, 158, 11, 0.42), rgba(18, 30, 23, 0.78));
+      border: 2.5px solid rgba(255, 224, 102, 0.75);
+      color: #fff;
+      font-family: var(--font-ui);
+      font-weight: 700;
+      font-size: 0.85rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.55);
+      backdrop-filter: blur(4px);
+    }
+
+    .touch-btn:active {
+      transform: scale(0.92);
+      background: rgba(245, 158, 11, 0.65);
+    }
+
+    /* =========================================================================
+       MODAL OVERLAYS (START, PAUSE, GAME OVER)
+       ========================================================================= */
+    .overlay-screen {
+      position: absolute;
+      inset: 0;
+      background: rgba(6, 11, 8, 0.76);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 30;
+      transition: opacity 0.25s ease;
+    }
+
+    .overlay-screen.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      background: linear-gradient(180deg, rgba(24, 39, 30, 0.96) 0%, rgba(12, 20, 15, 0.98) 100%);
+      border: 3px solid var(--panel-border);
+      border-radius: 24px;
+      max-width: 560px;
+      width: 100%;
+      max-height: 92vh;
+      overflow-y: auto;
+      padding: 24px 26px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 235, 150, 0.25);
+      text-align: center;
+      position: relative;
+    }
+
+    .game-title {
+      font-family: var(--font-display);
+      font-size: clamp(1.65rem, 4.5vw, 2.45rem);
+      font-weight: 900;
+      line-height: 1.15;
+      background: linear-gradient(180deg, #fffbeb 0%, #fbbf24 55%, #b45309 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 3px 6px rgba(0,0,0,0.85));
+      margin-bottom: 6px;
+    }
+
+    .game-subtitle {
+      font-size: 0.95rem;
+      color: var(--text-muted);
+      margin-bottom: 18px;
+      letter-spacing: 0.03em;
+    }
+
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+      text-align: left;
+    }
+
+    @media (max-width: 480px) {
+      .info-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .info-box {
+      background: rgba(10, 17, 13, 0.72);
+      border: 1px solid rgba(217, 155, 38, 0.35);
+      border-radius: 14px;
+      padding: 10px 12px;
+    }
+
+    .info-box h4 {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--gold-light);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .info-list {
+      list-style: none;
+      font-size: 0.82rem;
+      color: #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .key-cap {
+      display: inline-block;
+      background: #273a2f;
+      border: 1px solid #d99b26;
+      border-radius: 6px;
+      padding: 1px 6px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--gold-light);
+    }
+
+    /* Primary Arcade Action Button */
+    .btn-primary {
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+      padding: 14px 24px;
+      border: 2px solid #fef08a;
+      border-radius: 16px;
+      background: linear-gradient(180deg, #f59e0b 0%, #d97706 50%, #b45309 100%);
+      color: #fff;
+      font-family: var(--font-ui);
+      font-size: 1.2rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.65);
+      box-shadow: 0 6px 0 #78350f, 0 12px 24px rgba(245, 158, 11, 0.35);
+      transition: transform 0.1s, filter 0.15s;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.08);
+    }
+
+    .btn-primary:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #78350f;
+    }
+
+    .btn-secondary {
+      cursor: pointer;
+      padding: 10px 18px;
+      border: 2px solid rgba(217, 155, 38, 0.6);
+      border-radius: 12px;
+      background: rgba(24, 38, 29, 0.9);
+      color: var(--gold-light);
+      font-family: var(--font-ui);
+      font-weight: 600;
+      font-size: 0.95rem;
+      transition: background 0.15s;
+    }
+
+    .btn-secondary:hover {
+      background: rgba(38, 60, 46, 0.95);
+    }
+
+    /* Stats Summary Grid on Game Over */
+    .stats-summary {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin: 14px 0;
+    }
+
+    @media (max-width: 480px) {
+      .stats-summary {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .stat-tile {
+      background: rgba(10, 17, 13, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 8px 6px;
+    }
+
+    .stat-tile .s-lbl {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .stat-tile .s-num {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: #fff;
+      margin-top: 2px;
+    }
+
+    /* Leaderboard Styling */
+    .leaderboard-panel {
+      background: rgba(9, 15, 11, 0.85);
+      border: 1px solid rgba(217, 155, 38, 0.4);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 16px;
+      text-align: left;
+    }
+
+    .lb-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--gold-light);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .lb-save-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .lb-input {
+      flex: 1;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1.5px solid rgba(217, 155, 38, 0.55);
+      border-radius: 10px;
+      padding: 8px 12px;
+      color: #fff;
+      font-family: var(--font-ui);
+      font-size: 0.9rem;
+      outline: none;
+    }
+
+    .lb-input:focus {
+      border-color: var(--gold-light);
+    }
+
+    .lb-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.85rem;
+    }
+
+    .lb-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .lb-row.top-1 {
+      background: linear-gradient(90deg, rgba(245, 158, 11, 0.25), rgba(245, 158, 11, 0.06));
+      border: 1px solid rgba(251, 191, 36, 0.4);
+    }
+
+    .lb-rank {
+      font-weight: 700;
+      color: var(--gold-light);
+      width: 26px;
+    }
+
+    .lb-name {
+      flex: 1;
+      font-weight: 600;
+      color: #f8fafc;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .lb-score {
+      font-weight: 700;
+      color: var(--emerald-glow);
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrapper">
+    <!-- Main HTML5 Interactive Canvas -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Heads-Up Display -->
+    <div id="hud">
+      <div class="hud-group">
+        <div class="hud-pill">
+          <div>
+            <div class="hud-label">Score</div>
+            <div id="hud-score" class="hud-val gold">0</div>
+          </div>
+        </div>
+        <div class="hud-pill">
+          <div>
+            <div class="hud-label">Distance</div>
+            <div id="hud-dist" class="hud-val">0m</div>
+          </div>
+        </div>
+        <div class="hud-pill">
+          <div>
+            <div class="hud-label">Coins</div>
+            <div id="hud-coins" class="hud-val gold">0</div>
+          </div>
+        </div>
+        <div id="combo-badge">x1 COMBO</div>
+      </div>
+
+      <div class="hud-group">
+        <button id="btn-mute" class="icon-btn" title="Toggle Sound (M)" aria-label="Toggle Sound">🔊</button>
+        <button id="btn-pause" class="icon-btn" title="Pause Game (P / Esc)" aria-label="Pause Game">⏸️</button>
+      </div>
+    </div>
+
+    <!-- Zone Transition Toast -->
+    <div id="zone-banner">ZONE 1: JUNGLE OUTSKIRTS</div>
+
+    <!-- Idol Danger & Active Powerup Meters -->
+    <div id="status-bars">
+      <div class="meter-box" id="idol-meter-box">
+        <div class="meter-header">
+          <span style="color:#fca5a5;">🗿 Stone Idol</span>
+          <span id="idol-dist-txt" style="color:#fca5a5;">Far</span>
+        </div>
+        <div class="meter-track">
+          <div id="idol-meter-fill" class="meter-fill" style="background: linear-gradient(90deg, #f59e0b, #ef4444); width: 25%;"></div>
+        </div>
+      </div>
+
+      <div class="meter-box" id="powerup-meter-box" style="display:none;">
+        <div class="meter-header">
+          <span id="powerup-name" style="color:#38bdf8;">✨ Relic Shield</span>
+          <span id="powerup-time" style="color:#fff;">8.0s</span>
+        </div>
+        <div class="meter-track">
+          <div id="powerup-meter-fill" class="meter-fill" style="background: linear-gradient(90deg, #38bdf8, #818cf8); width: 100%;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mobile Touch Action Buttons -->
+    <div id="touch-controls">
+      <button id="touch-slide" class="touch-btn" aria-label="Slide or Ground Pound">
+        <span style="font-size:1.3rem;">⬇️</span>
+        <span>SLIDE</span>
+      </button>
+      <button id="touch-jump" class="touch-btn" aria-label="Jump or Double Jump">
+        <span style="font-size:1.3rem;">⬆️</span>
+        <span>JUMP</span>
+      </button>
+    </div>
+
+    <!-- =======================================================================
+         START SCREEN OVERLAY
+         ======================================================================= -->
+    <div id="start-screen" class="overlay-screen">
+      <div class="modal-card">
+        <div style="font-size: 2.2rem; margin-bottom: 4px;">🏛️🪙🗿</div>
+        <h1 class="game-title">Temple Dash:<br>Relic Kingdom</h1>
+        <p class="game-subtitle">Outrun the cursed Stone Idol across ancient ruins!</p>
+
+        <div class="info-grid">
+          <div class="info-box">
+            <h4>🎮 Controls</h4>
+            <ul class="info-list">
+              <li><span class="key-cap">Space</span> / <span class="key-cap">W</span> / <span class="key-cap">↑</span> Jump &amp; Double Jump</li>
+              <li><span class="key-cap">S</span> / <span class="key-cap">↓</span> Slide under Flame Totems</li>
+              <li><span class="key-cap">S</span> / <span class="key-cap">↓</span> (In Air) Ground Pound Slam!</li>
+              <li>📱 Tap / Swipe Up &amp; Down on Mobile</li>
+            </ul>
+          </div>
+          <div class="info-box">
+            <h4>✨ Kingdom Mechanics</h4>
+            <ul class="info-list">
+              <li>🟨 Headbutt <b>? Blocks</b> for Coins &amp; Relics</li>
+              <li>🐢 Stomp <b>Stone Imps</b> from above (+Combo)</li>
+              <li>🛡️ <b>Relic Shield</b> blocks 1 hit or pit fall</li>
+              <li>🧲 <b>Coin Magnet</b> pulls nearby gold arcs</li>
+            </ul>
+          </div>
+        </div>
+
+        <div style="margin-bottom: 16px; font-size: 0.9rem; color: var(--gold-light);">
+          🏆 Best Kingdom Score: <strong id="start-best-score">0</strong>
+        </div>
+
+        <button id="btn-start" class="btn-primary">▶ Start Expedition</button>
+      </div>
+    </div>
+
+    <!-- =======================================================================
+         PAUSE SCREEN OVERLAY
+         ======================================================================= -->
+    <div id="pause-screen" class="overlay-screen hidden">
+      <div class="modal-card" style="max-width: 400px;">
+        <h2 class="game-title" style="font-size: 1.9rem;">Expedition Paused</h2>
+        <p class="game-subtitle">Catch your breath before the Stone Idol catches up!</p>
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+          <button id="btn-resume" class="btn-primary">▶ Resume Run</button>
+          <button id="btn-restart-pause" class="btn-secondary">🔄 Restart Run</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- =======================================================================
+         GAME OVER & LEADERBOARD OVERLAY
+         ======================================================================= -->
+    <div id="gameover-screen" class="overlay-screen hidden">
+      <div class="modal-card">
+        <div id="gameover-reason" style="font-size: 0.85rem; color: #fca5a5; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;">
+          Caught by the Stone Idol!
+        </div>
+        <h2 class="game-title" style="font-size: 2rem; margin-top: 2px;">Expedition Ended</h2>
+
+        <div class="stats-summary">
+          <div class="stat-tile">
+            <div class="s-lbl">Final Score</div>
+            <div id="go-score" class="s-num" style="color: var(--gold-light);">0</div>
+          </div>
+          <div class="stat-tile">
+            <div class="s-lbl">Distance</div>
+            <div id="go-dist" class="s-num">0m</div>
+          </div>
+          <div class="stat-tile">
+            <div class="s-lbl">Coins / Stomps</div>
+            <div id="go-coins-stomps" class="s-num" style="color: var(--emerald-glow);">0 / 0</div>
+          </div>
+          <div class="stat-tile">
+            <div class="s-lbl">Max Combo</div>
+            <div id="go-combo" class="s-num" style="color: #fb923c;">x1</div>
+          </div>
+        </div>
+
+        <!-- Top 5 Leaderboard (PHP API + localStorage seamless persistence) -->
+        <div class="leaderboard-panel">
+          <div class="lb-header">
+            <span>🏆 Hall of Explorers (Top 5)</span>
+            <span id="lb-sync-badge" style="font-size:0.72rem; color:var(--text-muted);">Local Archive</span>
+          </div>
+
+          <div id="lb-submit-container" class="lb-save-row">
+            <input id="player-name-input" class="lb-input" type="text" maxlength="16" placeholder="Enter Explorer Name..." />
+            <button id="btn-save-score" class="btn-secondary" style="border-color: var(--gold-light);">Save</button>
+          </div>
+
+          <ul id="leaderboard-list" class="lb-list"></ul>
+        </div>
+
+        <button id="btn-play-again" class="btn-primary">🔄 Run Again</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * TEMPLE DASH: RELIC KINGDOM
+     * Single-File HTML5 Canvas Engine + Procedural Web Audio + PHP/Local Leaderboard
+     * =========================================================================
+     */
+
+    // =========================================================================
+    // 1. PROCEDURAL WEB AUDIO ENGINE (Zero External Audio URLs)
+    // =========================================================================
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+      }
+
+      playTone(freqStart, freqEnd, duration, type = 'sine', gainVal = 0.16, delay = 0) {
+        if (this.muted || !this.ctx) return;
+        try {
+          const now = this.ctx.currentTime + delay;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freqStart, now);
+          if (freqEnd !== freqStart) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
+          }
+          gain.gain.setValueAtTime(gainVal, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration);
+        } catch (e) {
+          // Ignore audio context timing edge cases
+        }
+      }
+
+      jump(isDouble = false) {
+        if (!isDouble) {
+          this.playTone(240, 560, 0.16, 'square', 0.11);
+        } else {
+          this.playTone(420, 880, 0.18, 'triangle', 0.14);
+          this.playTone(620, 1040, 0.14, 'sine', 0.1, 0.04);
+        }
+      }
+
+      slide() {
+        this.playTone(220, 95, 0.22, 'sawtooth', 0.08);
+      }
+
+      groundPound() {
+        this.playTone(180, 55, 0.22, 'square', 0.16);
+      }
+
+      coin(combo = 1) {
+        const pitchBoost = Math.min(combo * 28, 220);
+        this.playTone(987 + pitchBoost, 1318 + pitchBoost, 0.09, 'sine', 0.13);
+        this.playTone(1318 + pitchBoost, 1568 + pitchBoost, 0.14, 'sine', 0.12, 0.06);
+      }
+
+      gem() {
+        this.playTone(880, 1760, 0.14, 'triangle', 0.14);
+        this.playTone(1174, 2349, 0.22, 'sine', 0.14, 0.07);
+      }
+
+      blockBump() {
+        this.playTone(190, 90, 0.12, 'square', 0.16);
+        this.playTone(523, 784, 0.12, 'triangle', 0.12, 0.05);
+      }
+
+      powerup() {
+        const notes = [523.25, 659.25, 783.99, 1046.50];
+        notes.forEach((n, idx) => {
+          this.playTone(n, n * 1.04, 0.14, 'triangle', 0.14, idx * 0.065);
+        });
+      }
+
+      stomp() {
+        this.playTone(320, 110, 0.12, 'square', 0.16);
+        this.playTone(480, 760, 0.14, 'sine', 0.14, 0.06);
+      }
+
+      stumble() {
+        this.playTone(170, 52, 0.34, 'sawtooth', 0.2);
+        this.playTone(110, 42, 0.36, 'square', 0.18);
+      }
+
+      shieldBreak() {
+        this.playTone(720, 180, 0.28, 'sawtooth', 0.18);
+      }
+
+      gameOver() {
+        const notes = [440, 392, 349.23, 261.63];
+        notes.forEach((n, idx) => {
+          this.playTone(n, n * 0.92, 0.26, 'sawtooth', 0.14, idx * 0.18);
+        });
+      }
+    }
+
+    // =========================================================================
+    // 2. LEADERBOARD MANAGER (Optional PHP JSON Endpoint + localStorage Fallback)
+    // =========================================================================
+    class LeaderboardManager {
+      constructor() {
+        this.storageKey = 'temple_dash_relic_kingdom_lb_v1';
+        this.phpEndpoint = 'leaderboard.php';
+        this.defaultScores = [
+          { name: 'IndyJones', score: 6450, dist: 520 },
+          { name: 'LaraCroft', score: 4820, dist: 410 },
+          { name: 'MarioJump', score: 3590, dist: 315 },
+          { name: 'RelicHunter', score: 2410, dist: 220 },
+          { name: 'TempleScout', score: 1500, dist: 140 }
+        ];
+      }
+
+      getLocalScores() {
+        try {
+          const raw = localStorage.getItem(this.storageKey);
+          if (!raw) {
+            localStorage.setItem(this.storageKey, JSON.stringify(this.defaultScores));
+            return [...this.defaultScores];
+          }
+          const parsed = JSON.parse(raw);
+          return Array.isArray(parsed) ? parsed : [...this.defaultScores];
+        } catch (e) {
+          return [...this.defaultScores];
+        }
+      }
+
+      saveLocalScores(list) {
+        try {
+          localStorage.setItem(this.storageKey, JSON.stringify(list.slice(0, 5)));
+        } catch (e) {
+          // Ignore storage quota errors
+        }
+      }
+
+      getBestScore() {
+        const list = this.getLocalScores();
+        return list.length > 0 ? list[0].score : 0;
+      }
+
+      async fetchScores() {
+        // Attempt PHP backend first with a short timeout; seamlessly fall back to localStorage
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 900);
+          const res = await fetch(`${this.phpEndpoint}?action=get`, { signal: controller.signal });
+          clearTimeout(timer);
+          if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data) && data.length > 0) {
+              this.saveLocalScores(data);
+              return { scores: data.slice(0, 5), source: 'Online PHP Hall' };
+            }
+          }
+        } catch (e) {
+          // Offline or static HTML preview mode -> use localStorage
+        }
+        return { scores: this.getLocalScores().slice(0, 5), source: 'Local Archive' };
+      }
+
+      async submitScore(name, score, dist) {
+        const cleanName = (name || 'Explorer').trim().replace(/[^a-zA-Z0-9 _-]/g, '').slice(0, 16) || 'Explorer';
+        const entry = { name: cleanName, score: Math.floor(score), dist: Math.floor(dist) };
+
+        // Update localStorage immediately
+        const current = this.getLocalScores();
+        current.push(entry);
+        current.sort((a, b) => b.score - a.score);
+        const top5 = current.slice(0, 5);
+        this.saveLocalScores(top5);
+
+        // Attempt optional PHP POST submission
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 900);
+          const res = await fetch(this.phpEndpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'submit', ...entry }),
+            signal: controller.signal
+          });
+          clearTimeout(timer);
+          if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data) && data.length > 0) {
+              this.saveLocalScores(data);
+              return { scores: data.slice(0, 5), source: 'Online PHP Hall' };
+            }
+          }
+        } catch (e) {
+          // Fallback to local top 5
+        }
+        return { scores: top5, source: 'Local Archive' };
+      }
+    }
+
+    // =========================================================================
+    // 3. ENVIRONMENT ZONES CONFIGURATION
+    // =========================================================================
+    const ZONES = [
+      {
+        name: 'ZONE 1: JUNGLE OUTSKIRTS',
+        minDist: 0,
+        skyTop: '#0d261d',
+        skyMid: '#1c4734',
+        skyBot: '#397351',
+        sunColor: 'rgba(253, 230, 138, 0.25)',
+        mountainFar: '#123326',
+        mountainNear: '#194533',
+        ruinTint: '#265942',
+        stoneTop: '#34d399',
+        stoneBody: '#3f4a44',
+        stoneDark: '#232b27',
+        accent: '#fbbf24'
+      },
+      {
+        name: 'ZONE 2: SUNKEN AQUEDUCT',
+        minDist: 250,
+        skyTop: '#0b2239',
+        skyMid: '#164263',
+        skyBot: '#296e85',
+        sunColor: 'rgba(125, 211, 252, 0.26)',
+        mountainFar: '#0f304d',
+        mountainNear: '#18476b',
+        ruinTint: '#235e82',
+        stoneTop: '#38bdf8',
+        stoneBody: '#3b4d5e',
+        stoneDark: '#1e293b',
+        accent: '#38bdf8'
+      },
+      {
+        name: 'ZONE 3: GOLDEN SUN ALTAR',
+        minDist: 550,
+        skyTop: '#2e1609',
+        skyMid: '#633112',
+        skyBot: '#b45309',
+        sunColor: 'rgba(254, 240, 138, 0.34)',
+        mountainFar: '#45200b',
+        mountainNear: '#6b3311',
+        ruinTint: '#8a4619',
+        stoneTop: '#fbbf24',
+        stoneBody: '#574335',
+        stoneDark: '#2e221a',
+        accent: '#fde047'
+      },
+      {
+        name: 'ZONE 4: VOLCANIC SANCTUM',
+        minDist: 900,
+        skyTop: '#1f0808',
+        skyMid: '#4c1111',
+        skyBot: '#881b1b',
+        sunColor: 'rgba(252, 165, 165, 0.28)',
+        mountainFar: '#330b0b',
+        mountainNear: '#521313',
+        ruinTint: '#701c1c',
+        stoneTop: '#f87171',
+        stoneBody: '#3d3333',
+        stoneDark: '#1f1919',
+        accent: '#fb7185'
+      }
+    ];
+
+    // =========================================================================
+    // 4. MAIN GAME ENGINE
+    // =========================================================================
+    class TempleDashGame {
+      constructor() {
+        this.canvas = document.getElementById('gameCanvas');
+        this.ctx = this.canvas.getContext('2d');
+        this.sound = new SoundEngine();
+        this.lb = new LeaderboardManager();
+
+        // Logical viewport dimensions (CSS pixels)
+        this.width = window.innerWidth;
+        this.height = window.innerHeight;
+        this.groundY = Math.floor(this.height * 0.78);
+
+        // Game State: 'START' | 'PLAYING' | 'PAUSED' | 'GAMEOVER'
+        this.state = 'START';
+        this.lastTime = 0;
+        this.animTime = 0;
+
+        // Core Run Metrics
+        this.score = 0;
+        this.distance = 0;
+        this.coins = 0;
+        this.stomps = 0;
+        this.combo = 1;
+        this.maxCombo = 1;
+        this.comboTimer = 0;
+        this.baseSpeed = 380;
+        this.speed = 380;
+        this.currentZoneIdx = 0;
+
+        // Screen Shake & Visual Effects
+        this.shakeTime = 0;
+        this.shakeMagnitude = 0;
+        this.particles = [];
+        this.floatingTexts = [];
+
+        // Chasing Stone Idol State (0 = far offscreen left, 100 = catches player)
+        this.idolDanger = 24;
+        this.idolRotation = 0;
+
+        // Player Physics & Animation State
+        this.player = {
+          x: 160,
+          y: 0,
+          vy: 0,
+          w: 38,
+          h: 56,
+          baseH: 56,
+          slideH: 30,
+          grounded: true,
+          jumpsUsed: 0,
+          maxJumps: 2,
+          coyoteTimer: 0,
+          jumpBufferTimer: 0,
+          sliding: false,
+          slideTimer: 0,
+          groundPounding: false,
+          spinAngle: 0,
+          runCycle: 0,
+          invulnTimer: 0,
+          powerup: null, // 'SHIELD' | 'MAGNET'
+          powerupTimer: 0,
+          powerupMax: 10
+        };
+
+        // World Entities
+        this.groundSegments = [];
+        this.platforms = [];
+        this.blocks = [];     // Mario '?' and Brick blocks
+        this.totems = [];     // Hanging Flame Totems to slide under
+        this.enemies = [];    // Patrolling Stone Imps
+        this.collectibles = []; // Coins & Relic Gems
+        this.bgDecor = [];    // Parallax ruins, vines, waterfalls
+
+        this.nextSpawnX = 700;
+        this.scoreSubmitted = false;
+
+        this.bindUI();
+        this.bindInputs();
+        this.handleResize();
+        this.initParallaxDecor();
+        this.updateBestScoreDisplay();
+
+        window.addEventListener('resize', () => this.handleResize());
+      }
+
+      handleResize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        this.width = window.innerWidth;
+        this.height = window.innerHeight;
+        this.canvas.width = Math.floor(this.width * dpr);
+        this.canvas.height = Math.floor(this.height * dpr);
+        this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const prevGroundY = this.groundY;
+        this.groundY = Math.max(260, Math.floor(this.height * 0.78));
+        this.player.x = Math.max(95, Math.min(210, Math.floor(this.width * 0.18)));
+
+        const deltaY = this.groundY - prevGroundY;
+        if (this.state === 'PLAYING' || this.state === 'PAUSED') {
+          this.player.y += deltaY;
+          this.platforms.forEach(p => (p.y += deltaY));
+          this.blocks.forEach(b => (b.y += deltaY));
+          this.totems.forEach(t => (t.y += deltaY));
+          this.enemies.forEach(e => (e.y += deltaY));
+          this.collectibles.forEach(c => (c.y += deltaY));
+        } else {
+          this.player.y = this.groundY - this.player.h;
+        }
+      }
+
+      initParallaxDecor() {
+        this.bgDecor = [];
+        const span = Math.max(2400, this.width * 2.5);
+        for (let i = 0; i < 14; i++) {
+          this.bgDecor.push({
+            x: (i / 14) * span,
+            type: i % 3 === 0 ? 'waterfall' : i % 2 === 0 ? 'pillar' : 'statue',
+            scale: 0.75 + (i % 4) * 0.15,
+            speedFactor: i % 3 === 0 ? 0.16 : 0.28
+          });
+        }
+      }
+
+      bindUI() {
+        document.getElementById('btn-start').addEventListener('click', () => {
+          this.sound.init();
+          this.startNewRun();
+        });
+
+        document.getElementById('btn-play-again').addEventListener('click', () => {
+          this.sound.init();
+          this.startNewRun();
+        });
+
+        document.getElementById('btn-pause').addEventListener('click', () => {
+          this.togglePause();
+        });
+
+        document.getElementById('btn-resume').addEventListener('click', () => {
+          this.togglePause();
+        });
+
+        document.getElementById('btn-restart-pause').addEventListener('click', () => {
+          this.startNewRun();
+        });
+
+        document.getElementById('btn-mute').addEventListener('click', (e) => {
+          this.sound.init();
+          const muted = this.sound.toggleMute();
+          e.currentTarget.textContent = muted ? '🔇' : '🔊';
+        });
+
+        document.getElementById('btn-save-score').addEventListener('click', async () => {
+          if (this.scoreSubmitted) return;
+          const input = document.getElementById('player-name-input');
+          const btn = document.getElementById('btn-save-score');
+          btn.disabled = true;
+          btn.textContent = '...';
+          const result = await this.lb.submitScore(input.value, this.score, this.distance);
+          this.scoreSubmitted = true;
+          document.getElementById('lb-submit-container').style.display = 'none';
+          this.renderLeaderboard(result.scores, result.source);
+          this.updateBestScoreDisplay();
+        });
+      }
+
+      bindInputs() {
+        window.addEventListener('keydown', (e) => {
+          if (['Space', 'ArrowUp', 'ArrowDown', 'KeyW', 'KeyS'].includes(e.code)) {
+            e.preventDefault();
+          }
+          this.sound.init();
+
+          if (e.code === 'KeyP' || e.code === 'Escape') {
+            if (this.state === 'PLAYING' || this.state === 'PAUSED') {
+              this.togglePause();
+            }
+            return;
+          }
+
+          if (e.code === 'KeyM') {
+            const muted = this.sound.toggleMute();
+            document.getElementById('btn-mute').textContent = muted ? '🔇' : '🔊';
+            return;
+          }
+
+          if (this.state === 'START' && (e.code === 'Space' || e.code === 'Enter')) {
+            this.startNewRun();
+            return;
+          }
+
+          if (this.state !== 'PLAYING') return;
+
+          if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+            this.triggerJump();
+          } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+            this.triggerSlideOrPound();
+          }
+        });
+
+        window.addEventListener('keyup', (e) => {
+          if (this.state !== 'PLAYING') return;
+          // Variable jump height: release early for shorter hop
+          if ((e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') && this.player.vy < -240) {
+            this.player.vy *= 0.58;
+          }
+        });
+
+        // Mobile Touch Buttons
+        const btnJump = document.getElementById('touch-jump');
+        const btnSlide = document.getElementById('touch-slide');
+
+        btnJump.addEventListener('touchstart', (e) => {
+          e.preventDefault();
+          this.sound.init();
+          if (this.state === 'PLAYING') this.triggerJump();
+        }, { passive: false });
+
+        btnSlide.addEventListener('touchstart', (e) => {
+          e.preventDefault();
+          this.sound.init();
+          if (this.state === 'PLAYING') this.triggerSlideOrPound();
+        }, { passive: false });
+
+        // Canvas Swipe & Tap Gestures
+        let touchStartY = 0;
+        let touchStartX = 0;
+        this.canvas.addEventListener('touchstart', (e) => {
+          this.sound.init();
+          if (e.touches.length > 0) {
+            touchStartY = e.touches[0].clientY;
+            touchStartX = e.touches[0].clientX;
+          }
+        }, { passive: true });
+
+        this.canvas.addEventListener('touchend', (e) => {
+          if (this.state !== 'PLAYING' || e.changedTouches.length === 0) return;
+          const dy = e.changedTouches[0].clientY - touchStartY;
+          const dx = e.changedTouches[0].clientX - touchStartX;
+          if (Math.abs(dy) > 28 && Math.abs(dy) > Math.abs(dx)) {
+            if (dy < 0) this.triggerJump();
+            else this.triggerSlideOrPound();
+          } else {
+            this.triggerJump();
+          }
+        }, { passive: true });
+      }
+
+      updateBestScoreDisplay() {
+        document.getElementById('start-best-score').textContent = this.lb.getBestScore().toLocaleString();
+      }
+
+      startNewRun() {
+        this.state = 'PLAYING';
+        this.score = 0;
+        this.distance = 0;
+        this.coins = 0;
+        this.stomps = 0;
+        this.combo = 1;
+        this.maxCombo = 1;
+        this.comboTimer = 0;
+        this.baseSpeed = 390;
+        this.speed = 390;
+        this.currentZoneIdx = 0;
+
+        this.idolDanger = 22;
+        this.idolRotation = 0;
+        this.shakeTime = 0;
+        this.particles = [];
+        this.floatingTexts = [];
+
+        // Reset Player
+        this.player.h = this.player.baseH;
+        this.player.y = this.groundY - this.player.h;
+        this.player.vy = 0;
+        this.player.grounded = true;
+        this.player.jumpsUsed = 0;
+        this.player.coyoteTimer = 0;
+        this.player.jumpBufferTimer = 0;
+        this.player.sliding = false;
+        this.player.slideTimer = 0;
+        this.player.groundPounding = false;
+        this.player.spinAngle = 0;
+        this.player.invulnTimer = 0;
+        this.player.powerup = 'SHIELD'; // Start with a helpful Relic Shield!
+        this.player.powerupTimer = 6.0;
+        this.player.powerupMax = 6.0;
+
+        // Reset World Entities with a safe starting runway
+        this.groundSegments = [{ x: -100, w: this.width + 650 }];
+        this.platforms = [];
+        this.blocks = [];
+        this.totems = [];
+        this.enemies = [];
+        this.collectibles = [];
+
+        // Place an introductory Mario coin arc & '?' block
+        const introX = this.player.x + 340;
+        for (let i = 0; i < 5; i++) {
+          this.collectibles.push({
+            x: introX + i * 38,
+            y: this.groundY - 45 - Math.sin((i / 4) * Math.PI) * 55,
+            r: 12,
+            type: 'COIN',
+            bob: i * 0.6
+          });
+        }
+        this.blocks.push({
+          x: introX + 240,
+          y: this.groundY - 125,
+          w: 38,
+          h: 38,
+          type: 'MYSTERY',
+          used: false,
+          bumpOffset: 0
+        });
+
+        this.nextSpawnX = introX + 460;
+        this.scoreSubmitted = false;
+
+        // UI Visibility
+        document.getElementById('start-screen').classList.add('hidden');
+        document.getElementById('pause-screen').classList.add('hidden');
+        document.getElementById('gameover-screen').classList.add('hidden');
+        document.getElementById('touch-controls').classList.add('visible');
+
+        this.showZoneBanner(ZONES[0].name);
+        this.updateHUD();
+      }
+
+      togglePause() {
+        if (this.state === 'PLAYING') {
+          this.state = 'PAUSED';
+          document.getElementById('pause-screen').classList.remove('hidden');
+          document.getElementById('touch-controls').classList.remove('visible');
+        } else if (this.state === 'PAUSED') {
+          this.state = 'PLAYING';
+          this.lastTime = performance.now();
+          document.getElementById('pause-screen').classList.add('hidden');
+          document.getElementById('touch-controls').classList.add('visible');
+        }
+      }
+
+      showZoneBanner(text) {
+        const banner = document.getElementById('zone-banner');
+        banner.textContent = text;
+        banner.classList.add('show');
+        clearTimeout(this.bannerTimeout);
+        this.bannerTimeout = setTimeout(() => {
+          banner.classList.remove('show');
+        }, 2800);
+      }
+
+      // =======================================================================
+      // PLAYER ACTIONS (JUMP, DOUBLE JUMP, SLIDE, GROUND POUND)
+      // =======================================================================
+      triggerJump() {
+        this.player.jumpBufferTimer = 0.14;
+        this.executeBufferedJump();
+      }
+
+      executeBufferedJump() {
+        if (this.player.jumpBufferTimer <= 0) return;
+
+        // Ground or Coyote Jump
+        if (this.player.grounded || this.player.coyoteTimer > 0) {
+          this.endSlide();
+          this.player.vy = -660;
+          this.player.grounded = false;
+          this.player.coyoteTimer = 0;
+          this.player.jumpBufferTimer = 0;
+          this.player.jumpsUsed = 1;
+          this.player.groundPounding = false;
+          this.sound.jump(false);
+          this.spawnParticles(this.player.x + this.player.w * 0.5, this.player.y + this.player.h, '#d1fae5', 8, 120);
+        }
+        // Mid-Air Double Jump (Mario Spin Flip!)
+        else if (this.player.jumpsUsed < this.player.maxJumps) {
+          this.endSlide();
+          this.player.vy = -590;
+          this.player.jumpsUsed++;
+          this.player.jumpBufferTimer = 0;
+          this.player.groundPounding = false;
+          this.player.spinAngle = 0.01;
+          this.sound.jump(true);
+          this.spawnParticles(this.player.x + this.player.w * 0.5, this.player.y + this.player.h, '#fde047', 12, 160);
+        }
+      }
+
+      triggerSlideOrPound() {
+        if (this.player.grounded) {
+          if (!this.player.sliding) {
+            const bottom = this.player.y + this.player.h;
+            this.player.sliding = true;
+            this.player.h = this.player.slideH;
+            this.player.y = bottom - this.player.h;
+            this.sound.slide();
+          }
+          this.player.slideTimer = 0.68;
+        } else if (!this.player.groundPounding) {
+          // Airborne Ground Pound!
+          this.player.groundPounding = true;
+          this.player.vy = 980;
+          this.player.spinAngle = 0;
+          this.sound.groundPound();
+          this.spawnParticles(this.player.x + this.player.w * 0.5, this.player.y, '#38bdf8', 8, 140);
+        }
+      }
+
+      endSlide() {
+        if (this.player.sliding) {
+          const bottom = this.player.y + this.player.h;
+          this.player.sliding = false;
+          this.player.h = this.player.baseH;
+          this.player.y = bottom - this.player.h;
+          this.player.slideTimer = 0;
+        }
+      }
+
+      // =======================================================================
+      // PROCEDURAL CHUNK GENERATOR (MARIO PLATFORMS + TEMPLE RUN TRAPS)
+      // =======================================================================
+      generateNextChunk() {
+        const startX = this.nextSpawnX;
+        const difficulty = Math.min(1, this.distance / 1100);
+        const pattern = Math.floor(Math.random() * 6);
+
+        if (pattern === 0) {
+          // Pattern 0: Classic Mario '?' Block Trio + Patrolling Stone Imp
+          const segW = 540;
+          this.extendGround(startX, segW);
+
+          const blockY = this.groundY - 122;
+          for (let i = 0; i < 3; i++) {
+            const isMystery = i === 1;
+            this.blocks.push({
+              x: startX + 120 + i * 42,
+              y: blockY,
+              w: 38,
+              h: 38,
+              type: isMystery ? 'MYSTERY' : 'BRICK',
+              used: false,
+              bumpOffset: 0
+            });
+            // Coins above the blocks
+            this.collectibles.push({
+              x: startX + 139 + i * 42,
+              y: blockY - 36,
+              r: 12,
+              type: isMystery ? 'GEM' : 'COIN',
+              bob: i * 0.5
+            });
+          }
+
+          // Stone Imp patrolling below
+          this.enemies.push({
+            x: startX + 350,
+            y: this.groundY - 36,
+            w: 38,
+            h: 36,
+            vx: -75 - difficulty * 45,
+            minX: startX + 80,
+            maxX: startX + segW - 50,
+            anim: 0
+          });
+
+          this.nextSpawnX = startX + segW;
+        } else if (pattern === 1) {
+          // Pattern 1: Temple Run Hanging Flame Totem (Must Slide Under!) + High Bonus Arc
+          const segW = 480;
+          this.extendGround(startX, segW);
+
+          this.totems.push({
+            x: startX + 190,
+            y: this.groundY - 145,
+            w: 44,
+            h: 106, // Bottom sits at groundY - 39 (player standing is 56, sliding is 30!)
+            flamePhase: Math.random() * Math.PI * 2
+          });
+
+          // Low coin trail guiding player to slide
+          for (let i = 0; i < 4; i++) {
+            this.collectibles.push({
+              x: startX + 145 + i * 36,
+              y: this.groundY - 18,
+              r: 11,
+              type: 'COIN',
+              bob: i * 0.4
+            });
+          }
+
+          this.nextSpawnX = startX + segW;
+        } else if (pattern === 2) {
+          // Pattern 2: Bottomless Jungle Chasm with Coin Leap Arc
+          const gapW = Math.floor(145 + difficulty * 75);
+          const landW = 340;
+
+          // Coin arc over chasm
+          const coinCount = 5;
+          for (let i = 0; i < coinCount; i++) {
+            const t = i / (coinCount - 1);
+            this.collectibles.push({
+              x: startX + 15 + t * (gapW - 30),
+              y: this.groundY - 40 - Math.sin(t * Math.PI) * 85,
+              r: 12,
+              type: i === 2 ? 'GEM' : 'COIN',
+              bob: i * 0.5
+            });
+          }
+
+          this.groundSegments.push({ x: startX + gapW, w: landW });
+          this.nextSpawnX = startX + gapW + landW;
+        } else if (pattern === 3) {
+          // Pattern 3: Elevated Floating Ruins Platform + '?' Block + Enemy Below
+          const segW = 620;
+          this.extendGround(startX, segW);
+
+          const platX = startX + 130;
+          const platY = this.groundY - 105;
+          const platW = 210;
+          this.platforms.push({ x: platX, y: platY, w: platW, h: 24 });
+
+          // Coins on top of platform
+          for (let i = 0; i < 4; i++) {
+            this.collectibles.push({
+              x: platX + 30 + i * 48,
+              y: platY - 26,
+              r: 12,
+              type: 'COIN',
+              bob: i * 0.4
+            });
+          }
+
+          // High '?' block reachable from platform
+          this.blocks.push({
+            x: platX + platW + 45,
+            y: platY - 95,
+            w: 38,
+            h: 38,
+            type: 'MYSTERY',
+            used: false,
+            bumpOffset: 0
+          });
+
+          // Enemy patrolling beneath platform
+          this.enemies.push({
+            x: startX + 320,
+            y: this.groundY - 36,
+            w: 38,
+            h: 36,
+            vx: -85,
+            minX: startX + 100,
+            maxX: startX + segW - 60,
+            anim: 0
+          });
+
+          this.nextSpawnX = startX + segW;
+        } else if (pattern === 4) {
+          // Pattern 4: Double Totem Gauntlet & Stomp Combo
+          const segW = 680;
+          this.extendGround(startX, segW);
+
+          this.totems.push({
+            x: startX + 140,
+            y: this.groundY - 145,
+            w: 42,
+            h: 106,
+            flamePhase: 0
+          });
+
+          this.enemies.push({
+            x: startX + 350,
+            y: this.groundY - 36,
+            w: 38,
+            h: 36,
+            vx: -65,
+            minX: startX + 240,
+            maxX: startX + 440,
+            anim: 0
+          });
+
+          this.totems.push({
+            x: startX + 510,
+            y: this.groundY - 145,
+            w: 42,
+            h: 106,
+            flamePhase: 1.8
+          });
+
+          this.nextSpawnX = startX + segW;
+        } else {
+          // Pattern 5: Twin Chasm Stepping Stones (High Sky Bridge)
+          const gap1 = 135;
+          const midPlatW = 150;
+          const gap2 = 140;
+          const endW = 320;
+
+          this.platforms.push({
+            x: startX + gap1,
+            y: this.groundY - 45,
+            w: midPlatW,
+            h: 26
+          });
+
+          this.blocks.push({
+            x: startX + gap1 + midPlatW * 0.5 - 19,
+            y: this.groundY - 165,
+            w: 38,
+            h: 38,
+            type: 'MYSTERY',
+            used: false,
+            bumpOffset: 0
+          });
+
+          const landStart = startX + gap1 + midPlatW + gap2;
+          this.groundSegments.push({ x: landStart, w: endW });
+          this.nextSpawnX = landStart + endW;
+        }
+      }
+
+      extendGround(startX, width) {
+        const last = this.groundSegments[this.groundSegments.length - 1];
+        if (last && Math.abs(last.x + last.w - startX) < 12) {
+          last.w += width;
+        } else {
+          this.groundSegments.push({ x: startX, w: width });
+        }
+      }
+
+      // =======================================================================
+      // CORE UPDATE LOOP
+      // =======================================================================
+      update(dt) {
+        if (this.state !== 'PLAYING') return;
+
+        this.animTime += dt;
+
+        // Smooth speed ramp up across distance
+        const targetSpeed = Math.min(760, 390 + this.distance * 0.24);
+        this.speed += (targetSpeed - this.speed) * Math.min(1, dt * 2.5);
+        const dx = this.speed * dt;
+
+        // Distance & passive score
+        this.distance += dx * 0.032;
+        this.score += dx * 0.05 * this.combo;
+
+        // Check Zone Progression
+        for (let i = ZONES.length - 1; i >= 0; i--) {
+          if (this.distance >= ZONES[i].minDist) {
+            if (this.currentZoneIdx !== i) {
+              this.currentZoneIdx = i;
+              this.showZoneBanner(ZONES[i].name);
+              this.addFloatingText(this.player.x + 40, this.player.y - 40, ZONES[i].name, ZONES[i].accent);
+            }
+            break;
+          }
+        }
+
+        // Combo decay timer
+        if (this.combo > 1) {
+          this.comboTimer -= dt;
+          if (this.comboTimer <= 0) {
+            this.combo = 1;
+          }
+        }
+
+        // Power-up timer
+        if (this.player.powerup) {
+          this.player.powerupTimer -= dt;
+          if (this.player.powerupTimer <= 0) {
+            this.player.powerup = null;
+            this.player.powerupTimer = 0;
+          }
+        }
+
+        // Invulnerability flicker timer
+        if (this.player.invulnTimer > 0) {
+          this.player.invulnTimer -= dt;
+        }
+
+        // Screen shake decay
+        if (this.shakeTime > 0) {
+          this.shakeTime -= dt;
+        }
+
+        // Stone Idol gradually falls back if player runs cleanly, or surges if stumbling
+        this.idolDanger = Math.max(12, this.idolDanger - dt * 1.65);
+        this.idolRotation += (this.speed / 55) * dt;
+
+        // Slide timer
+        if (this.player.sliding) {
+          this.player.slideTimer -= dt;
+          if (this.animTime % 0.08 < dt) {
+            this.spawnParticles(this.player.x + 8, this.player.y + this.player.h, '#d6d3d1', 2, 60);
+          }
+          if (this.player.slideTimer <= 0) {
+            this.endSlide();
+          }
+        }
+
+        // Jump buffer & Coyote time
+        if (this.player.jumpBufferTimer > 0) {
+          this.player.jumpBufferTimer -= dt;
+          this.executeBufferedJump();
+        }
+        if (this.player.grounded) {
+          this.player.coyoteTimer = 0.11;
+        } else {
+          this.player.coyoteTimer -= dt;
+        }
+
+        // Gravity & Vertical Movement
+        const prevY = this.player.y;
+        const prevBottom = prevY + this.player.h;
+        const gravity = this.player.groundPounding ? 2800 : 1850;
+        this.player.vy += gravity * dt;
+        this.player.y += this.player.vy * dt;
+
+        // Double jump spin animation
+        if (this.player.spinAngle > 0 && !this.player.grounded) {
+          this.player.spinAngle += dt * 15;
+          if (this.player.spinAngle >= Math.PI * 2) {
+            this.player.spinAngle = 0;
+          }
+        } else if (this.player.grounded) {
+          this.player.spinAngle = 0;
+          this.player.runCycle += dt * (this.speed * 0.036);
+        }
+
+        // Scroll World Entities Left
+        this.nextSpawnX -= dx;
+        while (this.nextSpawnX < this.width + 500) {
+          this.generateNextChunk();
+        }
+
+        this.groundSegments.forEach(s => (s.x -= dx));
+        this.platforms.forEach(p => (p.x -= dx));
+        this.blocks.forEach(b => {
+          b.x -= dx;
+          if (b.bumpOffset < 0) {
+            b.bumpOffset = Math.min(0, b.bumpOffset + dt * 95);
+          }
+        });
+        this.totems.forEach(t => {
+          t.x -= dx;
+          t.flamePhase += dt * 7;
+        });
+        this.enemies.forEach(e => {
+          e.x -= dx;
+          e.minX -= dx;
+          e.maxX -= dx;
+          e.x += e.vx * dt;
+          if (e.x < e.minX) {
+            e.x = e.minX;
+            e.vx = Math.abs(e.vx);
+          } else if (e.x + e.w > e.maxX) {
+            e.x = e.maxX - e.w;
+            e.vx = -Math.abs(e.vx);
+          }
+          e.anim += dt * 9;
+        });
+
+        // Parallax background decor scroll
+        const wrapWidth = Math.max(2400, this.width * 2.5);
+        this.bgDecor.forEach(d => {
+          d.x -= dx * d.speedFactor;
+          if (d.x < -220) d.x += wrapWidth;
+        });
+
+        // =====================================================================
+        // PLATFORM, GROUND & '?' BLOCK COLLISIONS
+        // =====================================================================
+        let landedThisFrame = false;
+        const pLeft = this.player.x + 6;
+        const pRight = this.player.x + this.player.w - 6;
+        const pBottom = this.player.y + this.player.h;
+
+        // 1. Main Ground Segments
+        if (this.player.vy >= 0) {
+          for (const seg of this.groundSegments) {
+            if (pRight > seg.x && pLeft < seg.x + seg.w) {
+              if (prevBottom <= this.groundY + 14 && pBottom >= this.groundY) {
+                this.landOnSurface(this.groundY);
+                landedThisFrame = true;
+                break;
+              }
+            }
+          }
+        }
+
+        // 2. Elevated Floating Platforms (One-Way Top Landing)
+        if (!landedThisFrame && this.player.vy >= 0) {
+          for (const plat of this.platforms) {
+            if (pRight > plat.x && pLeft < plat.x + plat.w) {
+              if (prevBottom <= plat.y + 14 && pBottom >= plat.y) {
+                this.landOnSurface(plat.y);
+                landedThisFrame = true;
+                break;
+              }
+            }
+          }
+        }
+
+        // 3. Mario '?' Mystery Blocks & Brick Blocks (Top Landing + Headbutt From Below!)
+        for (const blk of this.blocks) {
+          if (pRight > blk.x && pLeft < blk.x + blk.w) {
+            // Landing on top of block
+            if (this.player.vy >= 0 && prevBottom <= blk.y + 14 && pBottom >= blk.y) {
+              this.landOnSurface(blk.y);
+              landedThisFrame = true;
+            }
+            // Headbutting block from below!
+            else if (this.player.vy < 0 && prevY >= blk.y + blk.h - 12 && this.player.y <= blk.y + blk.h) {
+              this.player.y = blk.y + blk.h;
+              this.player.vy = 160;
+              this.handleBlockHeadbutt(blk);
+            }
+          }
+        }
+
+        if (!landedThisFrame) {
+          this.player.grounded = false;
+        }
+
+        // =====================================================================
+        // COLLECTIBLES (COINS, GEMS & MAGNET PULL)
+        // =====================================================================
+        const pCenterX = this.player.x + this.player.w * 0.5;
+        const pCenterY = this.player.y + this.player.h * 0.5;
+
+        for (let i = this.collectibles.length - 1; i >= 0; i--) {
+          const c = this.collectibles[i];
+          c.x -= dx;
+          c.bob += dt * 5;
+
+          // Coin Magnet Powerup pulls nearby coins toward hero
+          if (this.player.powerup === 'MAGNET') {
+            const distToPlayer = Math.hypot(pCenterX - c.x, pCenterY - c.y);
+            if (distToPlayer < 290) {
+              const pull = (1 - distToPlayer / 290) * 780 * dt;
+              const angle = Math.atan2(pCenterY - c.y, pCenterX - c.x);
+              c.x += Math.cos(angle) * pull;
+              c.y += Math.sin(angle) * pull;
+            }
+          }
+
+          // Pickup collision
+          const hitDist = Math.hypot(pCenterX - c.x, pCenterY - c.y);
+          if (hitDist < c.r + 24) {
+            this.collectibles.splice(i, 1);
+            this.boostCombo();
+            if (c.type === 'GEM') {
+              const pts = 150 * this.combo;
+              this.score += pts;
+              this.coins += 3;
+              this.idolDanger = Math.max(10, this.idolDanger - 4);
+              this.sound.gem();
+              this.spawnParticles(c.x, c.y, '#34d399', 14, 180);
+              this.addFloatingText(c.x, c.y - 12, `+${pts} RELIC!`, '#34d399');
+            } else {
+              const pts = 25 * this.combo;
+              this.score += pts;
+              this.coins += 1;
+              this.sound.coin(this.combo);
+              this.spawnParticles(c.x, c.y, '#fde047', 7, 130);
+              this.addFloatingText(c.x, c.y - 10, `+${pts}`, '#fde047');
+            }
+          }
+        }
+
+        // =====================================================================
+        // ENEMY STOMPS & OBSTACLE COLLISIONS
+        // =====================================================================
+        const hurtBox = {
+          x: this.player.x + 7,
+          y: this.player.y + 5,
+          w: this.player.w - 14,
+          h: this.player.h - 8
+        };
+
+        // 1. Stone Imps (Stomp from above or Ground Pound!)
+        for (let i = this.enemies.length - 1; i >= 0; i--) {
+          const e = this.enemies[i];
+          if (this.aabb(hurtBox, e)) {
+            const isStomp =
+              this.player.groundPounding ||
+              (this.player.vy > 0 && prevBottom <= e.y + e.h * 0.55);
+
+            if (isStomp) {
+              this.enemies.splice(i, 1);
+              this.stomps++;
+              this.boostCombo();
+              this.boostCombo();
+              const pts = 120 * this.combo;
+              this.score += pts;
+              this.player.vy = -520;
+              this.player.grounded = false;
+              this.player.groundPounding = false;
+              this.player.jumpsUsed = 1;
+              this.idolDanger = Math.max(10, this.idolDanger - 5);
+              this.sound.stomp();
+              this.triggerShake(0.14, 5);
+              this.spawnParticles(e.x + e.w * 0.5, e.y + e.h * 0.5, '#fb923c', 16, 200);
+              this.addFloatingText(e.x, e.y - 14, `STOMP! +${pts}`, '#fb923c');
+            } else {
+              this.handlePlayerHazardHit(e.x + e.w * 0.5, e.y + e.h * 0.5);
+              this.enemies.splice(i, 1);
+            }
+          }
+        }
+
+        // 2. Hanging Flame Totems (Must slide under!)
+        for (let i = this.totems.length - 1; i >= 0; i--) {
+          const t = this.totems[i];
+          const totemBox = { x: t.x + 6, y: t.y, w: t.w - 12, h: t.h - 4 };
+          if (this.aabb(hurtBox, totemBox)) {
+            if (this.player.groundPounding) {
+              // Ground pound smashes through totem!
+              this.totems.splice(i, 1);
+              this.sound.stomp();
+              this.triggerShake(0.16, 6);
+              this.spawnParticles(t.x + t.w * 0.5, t.y + t.h * 0.5, '#f87171', 16, 210);
+              this.addFloatingText(t.x, t.y + 40, 'SMASH!', '#fca5a5');
+            } else {
+              this.handlePlayerHazardHit(t.x + t.w * 0.5, t.y + t.h * 0.7);
+              this.totems.splice(i, 1);
+            }
+          }
+        }
+
+        // 3. Bottomless Chasm Fall Check
+        if (this.player.y > this.height + 60) {
+          if (this.player.powerup === 'SHIELD') {
+            // Relic Shield rescues player from pit!
+            this.player.powerup = null;
+            this.player.y = this.groundY - 190;
+            this.player.vy = -420;
+            this.player.jumpsUsed = 1;
+            this.player.invulnTimer = 1.4;
+            this.extendGround(this.player.x - 40, 320);
+            this.sound.shieldBreak();
+            this.triggerShake(0.22, 8);
+            this.spawnParticles(this.player.x + 20, this.groundY - 60, '#38bdf8', 22, 240);
+            this.addFloatingText(this.player.x, this.groundY - 130, 'RELIC RESCUE!', '#38bdf8');
+          } else {
+            this.triggerGameOver('Fell into a Bottomless Chasm!');
+            return;
+          }
+        }
+
+        // 4. Idol Catch Check
+        if (this.idolDanger >= 100) {
+          this.triggerGameOver('Crushed by the Ancient Stone Idol!');
+          return;
+        }
+
+        // Cleanup Offscreen Entities
+        this.groundSegments = this.groundSegments.filter(s => s.x + s.w > -200);
+        this.platforms = this.platforms.filter(p => p.x + p.w > -200);
+        this.blocks = this.blocks.filter(b => b.x + b.w > -200);
+        this.totems = this.totems.filter(t => t.x + t.w > -200);
+        this.enemies = this.enemies.filter(e => e.x + e.w > -200);
+        this.collectibles = this.collectibles.filter(c => c.x + c.r > -200);
+
+        // Update Particles & Floating Popups
+        this.updateEffects(dt);
+        this.updateHUD();
+      }
+
+      landOnSurface(surfaceY) {
+        if (this.player.groundPounding) {
+          this.triggerShake(0.18, 7);
+          this.spawnParticles(this.player.x + this.player.w * 0.5, surfaceY, '#fde047', 16, 200);
+          this.player.groundPounding = false;
+        }
+        this.player.y = surfaceY - this.player.h;
+        this.player.vy = 0;
+        this.player.grounded = true;
+        this.player.jumpsUsed = 0;
+        this.player.spinAngle = 0;
+      }
+
+      handleBlockHeadbutt(blk) {
+        blk.bumpOffset = -12;
+        this.boostCombo();
+
+        if (blk.type === 'MYSTERY' && !blk.used) {
+          blk.used = true;
+          this.sound.powerup();
+          this.triggerShake(0.12, 4);
+
+          const roll = Math.random();
+          if (roll < 0.36) {
+            // Grant Relic Shield
+            this.player.powerup = 'SHIELD';
+            this.player.powerupTimer = 10.0;
+            this.player.powerupMax = 10.0;
+            this.spawnParticles(blk.x + 19, blk.y, '#38bdf8', 18, 190);
+            this.addFloatingText(blk.x, blk.y - 22, '🛡️ RELIC SHIELD!', '#38bdf8');
+          } else if (roll < 0.72) {
+            // Grant Coin Magnet
+            this.player.powerup = 'MAGNET';
+            this.player.powerupTimer = 10.0;
+            this.player.powerupMax = 10.0;
+            this.spawnParticles(blk.x + 19, blk.y, '#c084fc', 18, 190);
+            this.addFloatingText(blk.x, blk.y - 22, '🧲 COIN MAGNET!', '#c084fc');
+          } else {
+            // Jackpot Coin Shower
+            const bonus = 250 * this.combo;
+            this.score += bonus;
+            this.coins += 5;
+            this.spawnParticles(blk.x + 19, blk.y, '#fde047', 22, 220);
+            this.addFloatingText(blk.x, blk.y - 22, `🪙 JACKPOT +${bonus}!`, '#fde047');
+          }
+        } else {
+          // Regular Brick Bump
+          this.sound.blockBump();
+          const pts = 40 * this.combo;
+          this.score += pts;
+          this.spawnParticles(blk.x + 19, blk.y + 19, '#d97706', 8, 120);
+          this.addFloatingText(blk.x, blk.y - 16, `+${pts}`, '#fbbf24');
+        }
+      }
+
+      handlePlayerHazardHit(hitX, hitY) {
+        if (this.player.invulnTimer > 0) return;
+
+        if (this.player.powerup === 'SHIELD') {
+          this.player.powerup = null;
+          this.player.invulnTimer = 1.2;
+          this.sound.shieldBreak();
+          this.triggerShake(0.2, 7);
+          this.spawnParticles(hitX, hitY, '#38bdf8', 20, 220);
+          this.addFloatingText(this.player.x, this.player.y - 20, 'SHIELD BLOCKED!', '#38bdf8');
+          return;
+        }
+
+        // Stumble: Stone Idol surges closer and combo resets!
+        this.combo = 1;
+        this.player.invulnTimer = 1.15;
+        this.idolDanger = Math.min(100, this.idolDanger + 38);
+        this.speed = Math.max(310, this.speed * 0.78);
+        this.sound.stumble();
+        this.triggerShake(0.28, 10);
+        this.spawnParticles(hitX, hitY, '#ef4444', 20, 220);
+        this.addFloatingText(this.player.x, this.player.y - 24, 'STUMBLED! IDOL CLOSER!', '#fca5a5');
+      }
+
+      boostCombo() {
+        this.combo = Math.min(8, this.combo + 1);
+        this.maxCombo = Math.max(this.maxCombo, this.combo);
+        this.comboTimer = 3.6;
+      }
+
+      triggerShake(duration, magnitude) {
+        this.shakeTime = duration;
+        this.shakeMagnitude = magnitude;
+      }
+
+      spawnParticles(x, y, color, count, speedScale) {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const spd = (0.3 + Math.random() * 0.7) * speedScale;
+          this.particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * spd,
+            vy: Math.sin(angle) * spd - 60,
+            size: 3 + Math.random() * 4,
+            color,
+            life: 0.45 + Math.random() * 0.25,
+            maxLife: 0.7
+          });
+        }
+      }
+
+      addFloatingText(x, y, text, color) {
+        this.floatingTexts.push({
+          x,
+          y,
+          text,
+          color,
+          life: 0.95
+        });
+      }
+
+      updateEffects(dt) {
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+          const p = this.particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 320 * dt;
+          p.life -= dt;
+          if (p.life <= 0) this.particles.splice(i, 1);
+        }
+
+        for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+          const ft = this.floatingTexts[i];
+          ft.y -= 48 * dt;
+          ft.life -= dt;
+          if (ft.life <= 0) this.floatingTexts.splice(i, 1);
+        }
+      }
+
+      aabb(a, b) {
+        return (
+          a.x < b.x + b.w &&
+          a.x + a.w > b.x &&
+          a.y < b.y + b.h &&
+          a.y + a.h > b.y
+        );
+      }
+
+      updateHUD() {
+        document.getElementById('hud-score').textContent = Math.floor(this.score).toLocaleString();
+        document.getElementById('hud-dist').textContent = `${Math.floor(this.distance)}m`;
+        document.getElementById('hud-coins').textContent = this.coins;
+
+        const comboBadge = document.getElementById('combo-badge');
+        comboBadge.textContent = `x${this.combo} COMBO`;
+        if (this.combo > 1) comboBadge.classList.add('active');
+        else comboBadge.classList.remove('active');
+
+        // Idol Proximity Meter
+        const idolFill = document.getElementById('idol-meter-fill');
+        const idolTxt = document.getElementById('idol-dist-txt');
+        idolFill.style.width = `${Math.min(100, Math.round(this.idolDanger))}%`;
+        if (this.idolDanger > 70) idolTxt.textContent = 'DANGER!';
+        else if (this.idolDanger > 42) idolTxt.textContent = 'Close';
+        else idolTxt.textContent = 'Far';
+
+        // Power-up Timer Bar
+        const pBox = document.getElementById('powerup-meter-box');
+        if (this.player.powerup) {
+          pBox.style.display = 'block';
+          const isShield = this.player.powerup === 'SHIELD';
+          document.getElementById('powerup-name').textContent = isShield ? '🛡️ Relic Shield' : '🧲 Coin Magnet';
+          document.getElementById('powerup-name').style.color = isShield ? '#38bdf8' : '#c084fc';
+          document.getElementById('powerup-time').textContent = `${this.player.powerupTimer.toFixed(1)}s`;
+          const pct = Math.max(0, (this.player.powerupTimer / this.player.powerupMax) * 100);
+          const fill = document.getElementById('powerup-meter-fill');
+          fill.style.width = `${pct}%`;
+          fill.style.background = isShield
+            ? 'linear-gradient(90deg, #38bdf8, #818cf8)'
+            : 'linear-gradient(90deg, #c084fc, #f472b6)';
+        } else {
+          pBox.style.display = 'none';
+        }
+      }
+
+      async triggerGameOver(reason) {
+        this.state = 'GAMEOVER';
+        this.sound.gameOver();
+        this.triggerShake(0.35, 12);
+
+        document.getElementById('touch-controls').classList.remove('visible');
+        document.getElementById('gameover-reason').textContent = reason;
+        document.getElementById('go-score').textContent = Math.floor(this.score).toLocaleString();
+        document.getElementById('go-dist').textContent = `${Math.floor(this.distance)}m`;
+        document.getElementById('go-coins-stomps').textContent = `${this.coins} / ${this.stomps}`;
+        document.getElementById('go-combo').textContent = `x${this.maxCombo}`;
+
+        const submitBox = document.getElementById('lb-submit-container');
+        const saveBtn = document.getElementById('btn-save-score');
+        submitBox.style.display = 'flex';
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Save';
+
+        document.getElementById('gameover-screen').classList.remove('hidden');
+
+        const lbData = await this.lb.fetchScores();
+        this.renderLeaderboard(lbData.scores, lbData.source);
+      }
+
+      renderLeaderboard(scores, sourceLabel) {
+        document.getElementById('lb-sync-badge').textContent = sourceLabel;
+        const listEl = document.getElementById('leaderboard-list');
+        listEl.innerHTML = '';
+        scores.slice(0, 5).forEach((item, idx) => {
+          const li = document.createElement('li');
+          li.className = `lb-row ${idx === 0 ? 'top-1' : ''}`;
+          const medal = idx === 0 ? '👑' : `#${idx + 1}`;
+          li.innerHTML = `
+            <span class="lb-rank">${medal}</span>
+            <span class="lb-name">${item.name}</span>
+            <span style="font-size:0.75rem; color:#94a3b8; margin-right:10px;">${item.dist || 0}m</span>
+            <span class="lb-score">${Number(item.score).toLocaleString()}</span>
+          `;
+          listEl.appendChild(li);
+        });
+      }
+
+      // =======================================================================
+      // 5. RICH MULTI-LAYER PARALLAX & ENTITY RENDERING
+      // =======================================================================
+      render() {
+        const ctx = this.ctx;
+        const zone = ZONES[this.currentZoneIdx];
+
+        ctx.save();
+        if (this.shakeTime > 0) {
+          const sx = (Math.random() - 0.5) * this.shakeMagnitude * 2;
+          const sy = (Math.random() - 0.5) * this.shakeMagnitude * 2;
+          ctx.translate(sx, sy);
+        }
+
+        // 1. Sky Gradient
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, this.groundY);
+        skyGrad.addColorStop(0, zone.skyTop);
+        skyGrad.addColorStop(0.55, zone.skyMid);
+        skyGrad.addColorStop(1, zone.skyBot);
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, this.width, this.height);
+
+        // 2. Sun / Celestial Temple Orb & Canopy Light Rays
+        const sunX = this.width * 0.74;
+        const sunY = this.height * 0.22;
+        const sunGlow = ctx.createRadialGradient(sunX, sunY, 12, sunX, sunY, 210);
+        sunGlow.addColorStop(0, 'rgba(255, 251, 235, 0.55)');
+        sunGlow.addColorStop(0.35, zone.sunColor);
+        sunGlow.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = sunGlow;
+        ctx.fillRect(0, 0, this.width, this.groundY);
+
+        // 3. Distant Parallax Mountains
+        this.drawMountainLayer(zone.mountainFar, 0.08, 155, 0.0022);
+        this.drawMountainLayer(zone.mountainNear, 0.14, 105, 0.0036);
+
+        // 4. Parallax Ancient Ruins, Pillars & Waterfalls
+        this.drawParallaxRuins(zone);
+
+        // 5. Ground Stone Bridge Segments & Chasm Abyss
+        this.drawGroundBridge(zone);
+
+        // 6. Floating Platforms
+        this.platforms.forEach(p => this.drawPlatform(p, zone));
+
+        // 7. Mario '?' Mystery Blocks & Bricks
+        this.blocks.forEach(b => this.drawBlock(b));
+
+        // 8. Hanging Flame Totems
+        this.totems.forEach(t => this.drawFlameTotem(t));
+
+        // 9. Collectibles (Spinning Coins & Relic Gems)
+        this.collectibles.forEach(c => this.drawCollectible(c));
+
+        // 10. Patrolling Stone Imps
+        this.enemies.forEach(e => this.drawStoneImp(e));
+
+        // 11. Animated Adventurer Hero
+        this.drawPlayer();
+
+        // 12. Chasing Giant Stone Idol Boulder (Left Edge)
+        this.drawChasingIdol();
+
+        // 13. Particles & Floating Score Popups
+        this.drawParticlesAndPopups();
+
+        ctx.restore();
+      }
+
+      drawMountainLayer(color, speedFactor, peakHeight, freq) {
+        const ctx = this.ctx;
+        const scroll = this.distance * 25 * speedFactor;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(0, this.groundY);
+        for (let x = 0; x <= this.width + 40; x += 40) {
+          const wx = x + scroll;
+          const h =
+            Math.sin(wx * freq) * peakHeight * 0.55 +
+            Math.cos(wx * freq * 2.3) * peakHeight * 0.35 +
+            peakHeight * 0.85;
+          ctx.lineTo(x, this.groundY - h);
+        }
+        ctx.lineTo(this.width, this.groundY);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      drawParallaxRuins(zone) {
+        const ctx = this.ctx;
+        for (const d of this.bgDecor) {
+          const h = 190 * d.scale;
+          const w = 68 * d.scale;
+          const y = this.groundY - h;
+
+          if (d.type === 'waterfall') {
+            ctx.fillStyle = 'rgba(186, 230, 253, 0.14)';
+            ctx.fillRect(d.x, y - 40, w * 0.75, h + 40);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+            const shimmerY = ((this.animTime * 160) % (h + 40));
+            ctx.fillRect(d.x + 6, y - 40 + shimmerY, 6, 28);
+          } else if (d.type === 'pillar') {
+            ctx.fillStyle = zone.ruinTint;
+            ctx.fillRect(d.x, y, w * 0.65, h);
+            ctx.fillRect(d.x - 8, y, w * 0.65 + 16, 16);
+            // Hanging jungle vine
+            ctx.strokeStyle = '#10b981';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(d.x + 12, y + 16);
+            ctx.quadraticCurveTo(d.x + 22 + Math.sin(this.animTime * 2 + d.x) * 8, y + 65, d.x + 10, y + 110);
+            ctx.stroke();
+          } else {
+            // Carved Temple Archway
+            ctx.fillStyle = zone.ruinTint;
+            ctx.fillRect(d.x, y + 30, 22 * d.scale, h - 30);
+            ctx.fillRect(d.x + 64 * d.scale, y + 30, 22 * d.scale, h - 30);
+            ctx.fillRect(d.x - 8, y + 12, 102 * d.scale, 22 * d.scale);
+          }
+        }
+      }
+
+      drawGroundBridge(zone) {
+        const ctx = this.ctx;
+        const depth = this.height - this.groundY;
+
+        for (const seg of this.groundSegments) {
+          // Main stone masonry body
+          const bodyGrad = ctx.createLinearGradient(0, this.groundY, 0, this.height);
+          bodyGrad.addColorStop(0, zone.stoneBody);
+          bodyGrad.addColorStop(1, zone.stoneDark);
+          ctx.fillStyle = bodyGrad;
+          ctx.fillRect(seg.x, this.groundY, seg.w, depth);
+
+          // Lush mossy/glowing top trim
+          ctx.fillStyle = zone.stoneTop;
+          ctx.fillRect(seg.x, this.groundY, seg.w, 10);
+
+          // Carved brick seams
+          ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+          ctx.lineWidth = 2;
+          const tileW = 48;
+          const startTile = Math.floor(seg.x / tileW) * tileW;
+          for (let tx = startTile; tx < seg.x + seg.w; tx += tileW) {
+            if (tx > seg.x) {
+              ctx.beginPath();
+              ctx.moveTo(tx, this.groundY + 10);
+              ctx.lineTo(tx, this.height);
+              ctx.stroke();
+            }
+          }
+        }
+      }
+
+      drawPlatform(p, zone) {
+        const ctx = this.ctx;
+        ctx.fillStyle = zone.stoneBody;
+        ctx.beginPath();
+        ctx.roundRect(p.x, p.y, p.w, p.h, 8);
+        ctx.fill();
+
+        ctx.fillStyle = zone.stoneTop;
+        ctx.beginPath();
+        ctx.roundRect(p.x, p.y, p.w, 7, [8, 8, 0, 0]);
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(p.x + 2, p.y + 2, p.w - 4, p.h - 4);
+      }
+
+      drawBlock(b) {
+        const ctx = this.ctx;
+        const by = b.y + b.bumpOffset;
+
+        if (b.type === 'MYSTERY') {
+          ctx.fillStyle = b.used ? '#64748b' : '#f59e0b';
+          ctx.beginPath();
+          ctx.roundRect(b.x, by, b.w, b.h, 7);
+          ctx.fill();
+
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = b.used ? '#334155' : '#fef08a';
+          ctx.stroke();
+
+          // Corner rivets
+          ctx.fillStyle = b.used ? '#1e293b' : '#92400e';
+          ctx.fillRect(b.x + 4, by + 4, 3, 3);
+          ctx.fillRect(b.x + b.w - 7, by + 4, 3, 3);
+          ctx.fillRect(b.x + 4, by + b.h - 7, 3, 3);
+          ctx.fillRect(b.x + b.w - 7, by + b.h - 7, 3, 3);
+
+          if (!b.used) {
+            ctx.fillStyle = '#fffbeb';
+            ctx.font = 'bold 22px Fredoka, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('?', b.x + b.w * 0.5, by + b.h * 0.53);
+          }
+        } else {
+          // Mario Brick Block
+          ctx.fillStyle = '#b45309';
+          ctx.beginPath();
+          ctx.roundRect(b.x, by, b.w, b.h, 5);
+          ctx.fill();
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          // Mortar lines
+          ctx.strokeStyle = '#451a03';
+          ctx.beginPath();
+          ctx.moveTo(b.x, by + b.h * 0.5);
+          ctx.lineTo(b.x + b.w, by + b.h * 0.5);
+          ctx.moveTo(b.x + b.w * 0.5, by);
+          ctx.lineTo(b.x + b.w * 0.5, by + b.h * 0.5);
+          ctx.stroke();
+        }
+      }
+
+      drawFlameTotem(t) {
+        const ctx = this.ctx;
+        // Suspension chain from top of screen
+        ctx.strokeStyle = '#78716c';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(t.x + t.w * 0.5, 0);
+        ctx.lineTo(t.x + t.w * 0.5, t.y);
+        ctx.stroke();
+
+        // Carved Stone Totem Pillar
+        ctx.fillStyle = '#44403c';
+        ctx.beginPath();
+        ctx.roundRect(t.x, t.y, t.w, t.h - 14, 8);
+        ctx.fill();
+        ctx.strokeStyle = '#f97316';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Glowing angry totem eyes
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(t.x + 9, t.y + 32, 8, 6);
+        ctx.fillRect(t.x + t.w - 17, t.y + 32, 8, 6);
+
+        // Flickering Fire Jet at bottom (encourages sliding underneath!)
+        const flicker = Math.sin(t.flamePhase) * 5;
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath();
+        ctx.moveTo(t.x + 4, t.y + t.h - 14);
+        ctx.lineTo(t.x + t.w * 0.5, t.y + t.h + 6 + flicker);
+        ctx.lineTo(t.x + t.w - 4, t.y + t.h - 14);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.moveTo(t.x + 12, t.y + t.h - 14);
+        ctx.lineTo(t.x + t.w * 0.5, t.y + t.h - 2 + flicker * 0.5);
+        ctx.lineTo(t.x + t.w - 12, t.y + t.h - 14);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      drawCollectible(c) {
+        const ctx = this.ctx;
+        const yOff = Math.sin(c.bob) * 4;
+        const spinW = Math.max(0.28, Math.abs(Math.cos(c.bob * 0.8)));
+
+        ctx.save();
+        ctx.translate(c.x, c.y + yOff);
+
+        if (c.type === 'GEM') {
+          // Sparkling Emerald Relic Gem
+          ctx.fillStyle = '#10b981';
+          ctx.strokeStyle = '#a7f3d0';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(0, -14);
+          ctx.lineTo(12, 0);
+          ctx.lineTo(0, 14);
+          ctx.lineTo(-12, 0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          // Spinning Mario-style Gold Coin
+          ctx.scale(spinW, 1);
+          ctx.fillStyle = '#fbbf24';
+          ctx.beginPath();
+          ctx.arc(0, 0, c.r, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#fef08a';
+          ctx.stroke();
+
+          ctx.fillStyle = '#b45309';
+          ctx.fillRect(-2, -6, 4, 12);
+        }
+
+        ctx.restore();
+      }
+
+      drawStoneImp(e) {
+        const ctx = this.ctx;
+        const bounce = Math.abs(Math.sin(e.anim)) * 3;
+        ctx.save();
+        ctx.translate(e.x + e.w * 0.5, e.y + e.h - bounce);
+
+        // Armored Dome Shell (Goomba / Buzzy Beetle inspired)
+        ctx.fillStyle = '#7c2d12';
+        ctx.beginPath();
+        ctx.arc(0, -16, 18, Math.PI, 0);
+        ctx.lineTo(18, -6);
+        ctx.lineTo(-18, -6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#fb923c';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Glowing Eyes
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(-10, -17, 6, 5);
+        ctx.fillRect(4, -17, 6, 5);
+
+        // Little stone feet
+        const footShift = Math.sin(e.anim * 2) * 4;
+        ctx.fillStyle = '#1c1917';
+        ctx.beginPath();
+        ctx.arc(-8 + footShift, -4, 5, 0, Math.PI * 2);
+        ctx.arc(8 - footShift, -4, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      drawPlayer() {
+        const ctx = this.ctx;
+        const p = this.player;
+
+        // Invulnerability blink
+        if (p.invulnTimer > 0 && Math.floor(p.invulnTimer * 16) % 2 === 0) {
+          return;
+        }
+
+        ctx.save();
+        const cx = p.x + p.w * 0.5;
+        const cy = p.y + p.h * 0.5;
+        ctx.translate(cx, cy);
+
+        if (p.spinAngle > 0) {
+          ctx.rotate(p.spinAngle);
+        }
+
+        // Power-up Aura (Shield or Magnet)
+        if (p.powerup === 'SHIELD') {
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, Math.max(p.w, p.h) * 0.68, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else if (p.powerup === 'MAGNET') {
+          ctx.strokeStyle = 'rgba(192, 132, 252, 0.8)';
+          ctx.lineWidth = 2.5;
+          ctx.setLineDash([6, 6]);
+          ctx.beginPath();
+          ctx.arc(0, 0, Math.max(p.w, p.h) * 0.72 + Math.sin(this.animTime * 8) * 3, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        if (p.sliding) {
+          // Crouched Dash Pose
+          ctx.fillStyle = '#dc2626'; // Crimson explorer scarf/cape
+          ctx.beginPath();
+          ctx.moveTo(-22, -4);
+          ctx.lineTo(-42, -10 + Math.sin(this.animTime * 20) * 4);
+          ctx.lineTo(-36, 6);
+          ctx.closePath();
+          ctx.fill();
+
+          // Sliding torso & explorer hat
+          ctx.fillStyle = '#2563eb';
+          ctx.beginPath();
+          ctx.roundRect(-16, -6, 32, 18, 8);
+          ctx.fill();
+
+          ctx.fillStyle = '#fde68a'; // Face
+          ctx.beginPath();
+          ctx.arc(10, -4, 9, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Explorer Fedora / Cap
+          ctx.fillStyle = '#b45309';
+          ctx.fillRect(0, -13, 22, 5);
+          ctx.fillRect(3, -18, 14, 6);
+        } else {
+          // Fluttering Red Adventurer Scarf
+          const wave = Math.sin(this.animTime * 16) * 5;
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath();
+          ctx.moveTo(-6, -8);
+          ctx.lineTo(-28, -12 + wave);
+          ctx.lineTo(-24, 2 + wave);
+          ctx.closePath();
+          ctx.fill();
+
+          // Animated Legs
+          const legSwing = p.grounded ? Math.sin(p.runCycle) * 10 : 7;
+          ctx.strokeStyle = '#1e3a8a';
+          ctx.lineWidth = 7;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(-4, 10);
+          ctx.lineTo(-4 - legSwing, 24);
+          ctx.moveTo(4, 10);
+          ctx.lineTo(4 + legSwing, 24);
+          ctx.stroke();
+
+          // Tunic / Shirt (Classic Red & Blue Hero Palette)
+          ctx.fillStyle = '#dc2626';
+          ctx.beginPath();
+          ctx.roundRect(-12, -8, 24, 22, 6);
+          ctx.fill();
+
+          // Gold Belt Buckle
+          ctx.fillStyle = '#fbbf24';
+          ctx.fillRect(-10, 6, 20, 4);
+
+          // Head
+          ctx.fillStyle = '#fde68a';
+          ctx.beginPath();
+          ctx.arc(2, -16, 11, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Eye
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(6, -18, 3, 4);
+
+          // Adventurer Hat
+          ctx.fillStyle = '#92400e';
+          ctx.fillRect(-11, -25, 28, 5);
+          ctx.fillRect(-7, -32, 18, 8);
+        }
+
+        ctx.restore();
+      }
+
+      drawChasingIdol() {
+        const ctx = this.ctx;
+        // Maps idolDanger (0..100) to horizontal screen position near the player
+        const maxReachX = this.player.x - 42;
+        const minHiddenX = -150;
+        const centerX = minHiddenX + (this.idolDanger / 100) * (maxReachX - minHiddenX);
+        const radius = 92;
+        const centerY = this.groundY - radius + 12;
+
+        if (centerX + radius < -10) return;
+
+        ctx.save();
+        ctx.translate(centerX, centerY);
+
+        // Menacing Red Aura
+        const aura = ctx.createRadialGradient(0, 0, radius * 0.5, 0, 0, radius * 1.35);
+        aura.addColorStop(0, 'rgba(239, 68, 68, 0.35)');
+        aura.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 1.35, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Rolling Giant Carved Stone Boulder
+        ctx.rotate(this.idolRotation);
+        ctx.fillStyle = '#44403c';
+        ctx.beginPath();
+        ctx.arc(0, 0, radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = '#78716c';
+        ctx.stroke();
+
+        // Carved Aztec/Temple Ring & Glowing Eyes
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 0.62, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(24, -18, 11, 0, Math.PI * 2);
+        ctx.arc(24, 18, 11, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      drawParticlesAndPopups() {
+        const ctx = this.ctx;
+
+        for (const p of this.particles) {
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        ctx.font = '700 16px Fredoka, sans-serif';
+        ctx.textAlign = 'center';
+        for (const ft of this.floatingTexts) {
+          ctx.globalAlpha = Math.min(1, ft.life * 1.4);
+          ctx.fillStyle = '#000';
+          ctx.fillText(ft.text, ft.x + 1.5, ft.y + 1.5);
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, ft.x, ft.y);
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      // =======================================================================
+      // 6. MAIN ANIMATION LOOP
+      // =======================================================================
+      loop(timestamp) {
+        if (!this.lastTime) this.lastTime = timestamp;
+        const dt = Math.min(0.05, (timestamp - this.lastTime) / 1000);
+        this.lastTime = timestamp;
+
+        if (this.state === 'START') {
+          this.animTime += dt;
+          // Gentle idle animation on title screen
+          this.bgDecor.forEach(d => {
+            d.x -= 45 * d.speedFactor * dt;
+            if (d.x < -220) d.x += Math.max(2400, this.width * 2.5);
+          });
+          this.player.runCycle += dt * 10;
+        } else {
+          this.update(dt);
+        }
+
+        this.render();
+        requestAnimationFrame((ts) => this.loop(ts));
+      }
+    }
+
+    // Boot Game on Window Load
+    window.addEventListener('load', () => {
+      const game = new TempleDashGame();
+      requestAnimationFrame((ts) => game.loop(ts));
+    });
+  </script>
+</body>
+</html>
